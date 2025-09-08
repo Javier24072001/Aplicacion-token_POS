@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'dart:io';
 
 class ApiService {
   static const String baseUrl = 'https://apianalisis-production.up.railway.app';
@@ -43,6 +44,23 @@ class ApiService {
         'success': false,
         'message': e.toString().replaceAll('Exception: ', ''),
       };
+    }
+  }
+
+  static Future<Map<String, dynamic>> verifyFace(int userId, File photo) async {
+    final url = Uri.parse('$baseUrl/verify-face');
+    var request = http.MultipartRequest('POST', url);
+
+    request.fields['userId'] = userId.toString();
+    request.files.add(await http.MultipartFile.fromPath('photo', photo.path));
+
+    final response = await request.send();
+    final resBody = await response.stream.bytesToString();
+
+    if (response.statusCode == 200) {
+      return json.decode(resBody);
+    } else {
+      return {'success': false, 'message': 'Error en verificación'};
     }
   }
 }

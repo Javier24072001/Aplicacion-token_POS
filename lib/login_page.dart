@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'services/api_service.dart';
-import 'token_authorization_page.dart'; // nuevo import
+import 'token_authorization_page.dart';
+import 'photo_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -24,29 +25,52 @@ class _LoginPageState extends State<LoginPage> {
 
     setState(() => loading = false);
 
-    if (result['success']) {
-      final token = result['token'];
-      final user = result['user'];
-
-      print('TOKEN: $token');
-      print('USUARIO: $user');
-
-      if (user['rol'] == 'Administrador') {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const TokenAuthorizationPage()),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Acceso denegado: solo administradores"),
-          ),
-        );
-      }
-    } else {
+    if (!result['success']) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text("Credenciales incorrectas")));
+      return;
+    }
+
+    final token = result['token'];
+    final user = result['user'];
+
+    print('TOKEN: $token');
+    print('USUARIO: $user');
+
+    if (user['rol'] != 'Administrador') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Acceso denegado: solo administradores")),
+      );
+      return;
+    }
+
+    final userId = user['id'];
+
+    // Paso 1: Tomar la foto
+    final photo = await takePhoto();
+    if (photo == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Debes tomarte una foto para continuar")),
+      );
+      return;
+    }
+
+    // Paso 2: Enviar foto a API para verificación facial
+    final faceResult = await ApiService.verifyFace(userId, photo);
+
+    if (faceResult['success']) {
+      // Login completo -> entrar al sistema
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const TokenAuthorizationPage()),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(faceResult['message'] ?? "Verificación fallida"),
+        ),
+      );
     }
   }
 
@@ -65,10 +89,7 @@ class _LoginPageState extends State<LoginPage> {
                 decoration: BoxDecoration(
                   color: const Color.fromARGB(226, 18, 19, 19),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: Colors.white, // Color del borde (puedes cambiarlo)
-                    width: 2.0, // Grosor del borde
-                  ),
+                  border: Border.all(color: Colors.white, width: 2.0),
                   boxShadow: const [
                     BoxShadow(
                       color: Colors.black26,
