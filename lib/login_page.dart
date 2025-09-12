@@ -1,7 +1,9 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'services/api_service.dart';
+import 'services/token_service.dart';
 import 'token_authorization_page.dart';
-import 'photo_page.dart';
+import 'photo_page.dart'; // Esta página debe manejar la captura de foto
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -26,18 +28,18 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => loading = false);
 
     if (!result['success']) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Credenciales incorrectas")));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result['message'] ?? "Credenciales incorrectas"),
+        ),
+      );
       return;
     }
 
     final token = result['token'];
     final user = result['user'];
 
-    print('TOKEN: $token');
-    print('USUARIO: $user');
-
+    // Solo administradores
     if (user['rol'] != 'Administrador') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Acceso denegado: solo administradores")),
@@ -48,7 +50,7 @@ class _LoginPageState extends State<LoginPage> {
     final userId = user['id'];
 
     // Paso 1: Tomar la foto
-    final photo = await takePhoto();
+    final File? photo = await takePhoto(); // función de photo_page.dart
     if (photo == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Debes tomarte una foto para continuar")),
@@ -56,11 +58,11 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
-    // Paso 2: Enviar foto a API para verificación facial
+    // Paso 2: Verificación facial
     final faceResult = await ApiService.verifyFace(userId, photo);
 
     if (faceResult['success']) {
-      // Login completo -> entrar al sistema
+      // Login completo -> ir a página de tokens
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const TokenAuthorizationPage()),
@@ -68,7 +70,7 @@ class _LoginPageState extends State<LoginPage> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(faceResult['message'] ?? "Verificación fallida"),
+          content: Text(faceResult['message'] ?? "Verificación facial fallida"),
         ),
       );
     }
@@ -101,12 +103,7 @@ class _LoginPageState extends State<LoginPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Image.asset(
-                      'assets/icono.png',
-                      width: 100,
-                      height: 100,
-                      fit: BoxFit.contain,
-                    ),
+                    Image.asset('assets/icono.png', width: 100, height: 100),
                     const SizedBox(height: 16),
                     const Text(
                       "Ingresar al sistema",
@@ -119,19 +116,10 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 24),
                     TextField(
                       controller: emailController,
-                      style: const TextStyle(
-                        color: Color.fromARGB(255, 211, 214, 214),
-                        fontSize: 16,
-                      ),
+                      style: const TextStyle(color: Colors.white),
                       decoration: const InputDecoration(
                         labelText: 'Correo',
-                        labelStyle: TextStyle(
-                          color: Color.fromARGB(255, 252, 250, 250),
-                        ),
-                        prefixIcon: Icon(
-                          Icons.email,
-                          color: Color.fromARGB(255, 245, 240, 243),
-                        ),
+                        prefixIcon: Icon(Icons.email, color: Colors.white),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -139,19 +127,10 @@ class _LoginPageState extends State<LoginPage> {
                     TextField(
                       controller: passwordController,
                       obscureText: true,
-                      style: const TextStyle(
-                        color: Color.fromARGB(255, 245, 240, 243),
-                        fontSize: 16,
-                      ),
+                      style: const TextStyle(color: Colors.white),
                       decoration: const InputDecoration(
                         labelText: 'Contraseña',
-                        labelStyle: TextStyle(
-                          color: Color.fromARGB(255, 245, 240, 243),
-                        ),
-                        prefixIcon: Icon(
-                          Icons.lock,
-                          color: Color.fromARGB(255, 245, 240, 243),
-                        ),
+                        prefixIcon: Icon(Icons.lock, color: Colors.white),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -163,14 +142,7 @@ class _LoginPageState extends State<LoginPage> {
                             child: ElevatedButton.icon(
                               onPressed: _login,
                               icon: const Icon(Icons.login),
-                              label: const Text(
-                                "Iniciar sesión",
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                              label: const Text("Iniciar sesión"),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color.fromARGB(
                                   221,
